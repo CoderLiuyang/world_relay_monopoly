@@ -1,0 +1,133 @@
+import type { BoardCell, CityMeta, SpecialCell } from './types';
+
+export const BOARD_SIZE = 100;
+export const CITY_COUNT = 50;
+export const ENTRY_TICKET_SOL = 0.1;
+export const SEASON_SECONDS = 5 * 24 * 60 * 60;
+export const MAX_DESCRIPTION_BYTES = 100;
+
+export const worldCities: CityMeta[] = [
+  { rank: 1, name: 'Tokyo', country: 'Japan' },
+  { rank: 2, name: 'Delhi', country: 'India' },
+  { rank: 3, name: 'Shanghai', country: 'China' },
+  { rank: 4, name: 'Dhaka', country: 'Bangladesh' },
+  { rank: 5, name: 'Sao Paulo', country: 'Brazil' },
+  { rank: 6, name: 'Mexico City', country: 'Mexico' },
+  { rank: 7, name: 'Cairo', country: 'Egypt' },
+  { rank: 8, name: 'Beijing', country: 'China' },
+  { rank: 9, name: 'Mumbai', country: 'India' },
+  { rank: 10, name: 'Osaka', country: 'Japan' },
+  { rank: 11, name: 'Chongqing', country: 'China' },
+  { rank: 12, name: 'Karachi', country: 'Pakistan' },
+  { rank: 13, name: 'Kinshasa', country: 'DR Congo' },
+  { rank: 14, name: 'Lagos', country: 'Nigeria' },
+  { rank: 15, name: 'Istanbul', country: 'Turkey' },
+  { rank: 16, name: 'Buenos Aires', country: 'Argentina' },
+  { rank: 17, name: 'Kolkata', country: 'India' },
+  { rank: 18, name: 'Manila', country: 'Philippines' },
+  { rank: 19, name: 'Guangzhou', country: 'China' },
+  { rank: 20, name: 'Rio de Janeiro', country: 'Brazil' },
+  { rank: 21, name: 'Lahore', country: 'Pakistan' },
+  { rank: 22, name: 'Bangalore', country: 'India' },
+  { rank: 23, name: 'Shenzhen', country: 'China' },
+  { rank: 24, name: 'Moscow', country: 'Russia' },
+  { rank: 25, name: 'Chennai', country: 'India' },
+  { rank: 26, name: 'Bogota', country: 'Colombia' },
+  { rank: 27, name: 'Paris', country: 'France' },
+  { rank: 28, name: 'Jakarta', country: 'Indonesia' },
+  { rank: 29, name: 'Lima', country: 'Peru' },
+  { rank: 30, name: 'Bangkok', country: 'Thailand' },
+  { rank: 31, name: 'Hyderabad', country: 'India' },
+  { rank: 32, name: 'Seoul', country: 'South Korea' },
+  { rank: 33, name: 'Nagoya', country: 'Japan' },
+  { rank: 34, name: 'London', country: 'United Kingdom' },
+  { rank: 35, name: 'Tehran', country: 'Iran' },
+  { rank: 36, name: 'Chicago', country: 'United States' },
+  { rank: 37, name: 'Chengdu', country: 'China' },
+  { rank: 38, name: 'Nanjing', country: 'China' },
+  { rank: 39, name: 'Wuhan', country: 'China' },
+  { rank: 40, name: 'Ho Chi Minh City', country: 'Vietnam' },
+  { rank: 41, name: 'Luanda', country: 'Angola' },
+  { rank: 42, name: 'Ahmedabad', country: 'India' },
+  { rank: 43, name: 'Kuala Lumpur', country: 'Malaysia' },
+  { rank: 44, name: 'Hong Kong', country: 'China' },
+  { rank: 45, name: 'Dongguan', country: 'China' },
+  { rank: 46, name: 'Hangzhou', country: 'China' },
+  { rank: 47, name: 'Foshan', country: 'China' },
+  { rank: 48, name: 'Shenyang', country: 'China' },
+  { rank: 49, name: 'Riyadh', country: 'Saudi Arabia' },
+  { rank: 50, name: 'Baghdad', country: 'Iraq' },
+];
+
+export const specialCells: SpecialCell[] = [
+  { id: 0, title: 'Lucky Souvenir', subtitle: 'Open a bonus blind box', kind: 'reward' },
+  { id: 1, title: 'Storm Delay', subtitle: 'Pause for one round', kind: 'skip' },
+  { id: 2, title: 'Upgrade Class', subtitle: 'Roll again immediately', kind: 'reroll' },
+  { id: 3, title: 'Passport Expired', subtitle: 'Pay an emergency visa fine', kind: 'fine' },
+  { id: 4, title: 'Mileage Windfall', subtitle: 'Collect a prize boost', kind: 'bonus' },
+  { id: 5, title: 'Lost Luggage', subtitle: 'Lose points on the baggage claim', kind: 'penalty' },
+  { id: 6, title: 'Travel Vlog Hit', subtitle: 'Audience bonus arrives', kind: 'reward' },
+  { id: 7, title: 'Jet Lag', subtitle: 'Miss your next turn', kind: 'skip' },
+  { id: 8, title: 'VIP Lounge', subtitle: 'Spin once more', kind: 'reroll' },
+  { id: 9, title: 'Embassy Visit', subtitle: 'Unexpected paperwork fee', kind: 'fine' },
+  { id: 10, title: 'Street Food Jackpot', subtitle: 'Snack bonus unlocked', kind: 'bonus' },
+  { id: 11, title: 'Flight Cancelled', subtitle: 'Take a points penalty', kind: 'penalty' },
+  { id: 12, title: 'Cherry Blossom Festival', subtitle: 'Festival prize awarded', kind: 'reward' },
+  { id: 13, title: 'Traffic Gridlock', subtitle: 'Pause and wait a round', kind: 'skip' },
+  { id: 14, title: 'Bullet Train Upgrade', subtitle: 'You may roll again', kind: 'reroll' },
+  { id: 15, title: 'Missing Customs Form', subtitle: 'Pay a travel fine', kind: 'fine' },
+  { id: 16, title: 'Hidden Panorama', subtitle: 'Scenic bonus collected', kind: 'bonus' },
+  { id: 17, title: 'Pickpocket Scare', subtitle: 'Drop some points', kind: 'penalty' },
+  { id: 18, title: 'Midnight Market', subtitle: 'Treasure box reward', kind: 'reward' },
+  { id: 19, title: 'Museum Queue', subtitle: 'Stand still for one turn', kind: 'skip' },
+  { id: 20, title: 'Express Ferry', subtitle: 'Move with another roll', kind: 'reroll' },
+  { id: 21, title: 'Overweight Baggage', subtitle: 'Pay the airport fee', kind: 'fine' },
+  { id: 22, title: 'Photo Card Pull', subtitle: 'Bonus points arrive', kind: 'bonus' },
+  { id: 23, title: 'Taxi Scam', subtitle: 'Penalty points deducted', kind: 'penalty' },
+  { id: 24, title: 'Aurora Night', subtitle: 'Gift reward unlocked', kind: 'reward' },
+  { id: 25, title: 'Border Inspection', subtitle: 'Lose one round', kind: 'skip' },
+  { id: 26, title: 'Last-Minute Upgrade', subtitle: 'Roll a second time', kind: 'reroll' },
+  { id: 27, title: 'Transit Visa Fee', subtitle: 'Fine applied', kind: 'fine' },
+  { id: 28, title: 'Travel Badge', subtitle: 'Collection bonus', kind: 'bonus' },
+  { id: 29, title: 'Heatwave Walk', subtitle: 'Exhaustion penalty', kind: 'penalty' },
+  { id: 30, title: 'Beach Sunrise', subtitle: 'Reward shell found', kind: 'reward' },
+  { id: 31, title: 'Closed Gate', subtitle: 'Skip next move', kind: 'skip' },
+  { id: 32, title: 'Open Return Ticket', subtitle: 'Take another roll', kind: 'reroll' },
+  { id: 33, title: 'Lost Passport Sleeve', subtitle: 'Embassy fine issued', kind: 'fine' },
+  { id: 34, title: 'Festival Stamp', subtitle: 'Travel bonus earned', kind: 'bonus' },
+  { id: 35, title: 'Rainy Excursion', subtitle: 'Penalty points lost', kind: 'penalty' },
+  { id: 36, title: 'Temple Fortune', subtitle: 'Prize blessing granted', kind: 'reward' },
+  { id: 37, title: 'Delayed Cruise', subtitle: 'Pause this round', kind: 'skip' },
+  { id: 38, title: 'Fast Lane Check-in', subtitle: 'Roll once more', kind: 'reroll' },
+  { id: 39, title: 'Expired Insurance', subtitle: 'Travel fine charged', kind: 'fine' },
+  { id: 40, title: 'Secret Postcard', subtitle: 'Bonus points mailed', kind: 'bonus' },
+  { id: 41, title: 'Crowded Metro', subtitle: 'Crowd penalty applies', kind: 'penalty' },
+  { id: 42, title: 'Lantern Night', subtitle: 'Night market reward', kind: 'reward' },
+  { id: 43, title: 'Security Recheck', subtitle: 'Miss one round', kind: 'skip' },
+  { id: 44, title: 'Guided Shortcut', subtitle: 'Roll again with style', kind: 'reroll' },
+  { id: 45, title: 'Visa Photo Booth', subtitle: 'Document fine due', kind: 'fine' },
+  { id: 46, title: 'Travel Sketchbook', subtitle: 'Creative bonus found', kind: 'bonus' },
+  { id: 47, title: 'Sunscreen Disaster', subtitle: 'Penalty points melt away', kind: 'penalty' },
+  { id: 48, title: 'Harbor Fireworks', subtitle: 'Skyline reward activated', kind: 'reward' },
+  { id: 49, title: 'Mountain Detour', subtitle: 'Pause before the summit', kind: 'skip' },
+];
+
+export const boardCells: BoardCell[] = Array.from({ length: BOARD_SIZE }, (_, index) => {
+  if (index % 2 === 0) {
+    const cityIndex = index / 2;
+    return {
+      index,
+      type: 'city',
+      cityIndex,
+      city: worldCities[cityIndex],
+    };
+  }
+
+  const specialIndex = Math.floor(index / 2);
+  return {
+    index,
+    type: 'special',
+    specialIndex,
+    special: specialCells[specialIndex],
+  };
+});
