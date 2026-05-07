@@ -2,9 +2,23 @@ import type { BoardCell, CityMeta, SpecialCell } from './types';
 
 export const BOARD_SIZE = 100;
 export const CITY_COUNT = 50;
-export const ENTRY_TICKET_SOL = 0.1;
+export const EVENT_TILE_COUNT = 15;
+export const PLAIN_TILE_COUNT = 34;
+export const START_TILE_INDEX = 0;
+export const START_BONUS_POINTS = 10;
+export const ENTRY_TICKET_SOL = 0.03;
 export const SEASON_SECONDS = 5 * 24 * 60 * 60;
 export const MAX_DESCRIPTION_BYTES = 100;
+
+export const EVENT_TILE_INDICES = new Set<number>([
+  7, 13, 19, 25, 31, 37, 43, 49, 55, 61, 67, 73, 79, 85, 93,
+]);
+
+export const START_TILE = {
+  index: START_TILE_INDEX,
+  title: 'Launch Gate',
+  subtitle: 'Akita pacing before takeoff',
+} as const;
 
 export const worldCities: CityMeta[] = [
   { rank: 1, name: 'Tokyo', country: 'Japan' },
@@ -60,74 +74,199 @@ export const worldCities: CityMeta[] = [
 ];
 
 export const specialCells: SpecialCell[] = [
-  { id: 0, title: 'Lucky Souvenir', subtitle: 'Open a bonus blind box', kind: 'reward' },
-  { id: 1, title: 'Storm Delay', subtitle: 'Pause for one round', kind: 'skip' },
-  { id: 2, title: 'Upgrade Class', subtitle: 'Roll again immediately', kind: 'reroll' },
-  { id: 3, title: 'Passport Expired', subtitle: 'Pay an emergency visa fine', kind: 'fine' },
-  { id: 4, title: 'Mileage Windfall', subtitle: 'Collect a prize boost', kind: 'bonus' },
-  { id: 5, title: 'Lost Luggage', subtitle: 'Lose points on the baggage claim', kind: 'penalty' },
-  { id: 6, title: 'Travel Vlog Hit', subtitle: 'Audience bonus arrives', kind: 'reward' },
-  { id: 7, title: 'Jet Lag', subtitle: 'Miss your next turn', kind: 'skip' },
-  { id: 8, title: 'VIP Lounge', subtitle: 'Spin once more', kind: 'reroll' },
-  { id: 9, title: 'Embassy Visit', subtitle: 'Unexpected paperwork fee', kind: 'fine' },
-  { id: 10, title: 'Street Food Jackpot', subtitle: 'Snack bonus unlocked', kind: 'bonus' },
-  { id: 11, title: 'Flight Cancelled', subtitle: 'Take a points penalty', kind: 'penalty' },
-  { id: 12, title: 'Cherry Blossom Festival', subtitle: 'Festival prize awarded', kind: 'reward' },
-  { id: 13, title: 'Traffic Gridlock', subtitle: 'Pause and wait a round', kind: 'skip' },
-  { id: 14, title: 'Bullet Train Upgrade', subtitle: 'You may roll again', kind: 'reroll' },
-  { id: 15, title: 'Missing Customs Form', subtitle: 'Pay a travel fine', kind: 'fine' },
-  { id: 16, title: 'Hidden Panorama', subtitle: 'Scenic bonus collected', kind: 'bonus' },
-  { id: 17, title: 'Pickpocket Scare', subtitle: 'Drop some points', kind: 'penalty' },
-  { id: 18, title: 'Midnight Market', subtitle: 'Treasure box reward', kind: 'reward' },
-  { id: 19, title: 'Museum Queue', subtitle: 'Stand still for one turn', kind: 'skip' },
-  { id: 20, title: 'Express Ferry', subtitle: 'Move with another roll', kind: 'reroll' },
-  { id: 21, title: 'Overweight Baggage', subtitle: 'Pay the airport fee', kind: 'fine' },
-  { id: 22, title: 'Photo Card Pull', subtitle: 'Bonus points arrive', kind: 'bonus' },
-  { id: 23, title: 'Taxi Scam', subtitle: 'Penalty points deducted', kind: 'penalty' },
-  { id: 24, title: 'Aurora Night', subtitle: 'Gift reward unlocked', kind: 'reward' },
-  { id: 25, title: 'Border Inspection', subtitle: 'Lose one round', kind: 'skip' },
-  { id: 26, title: 'Last-Minute Upgrade', subtitle: 'Roll a second time', kind: 'reroll' },
-  { id: 27, title: 'Transit Visa Fee', subtitle: 'Fine applied', kind: 'fine' },
-  { id: 28, title: 'Travel Badge', subtitle: 'Collection bonus', kind: 'bonus' },
-  { id: 29, title: 'Heatwave Walk', subtitle: 'Exhaustion penalty', kind: 'penalty' },
-  { id: 30, title: 'Beach Sunrise', subtitle: 'Reward shell found', kind: 'reward' },
-  { id: 31, title: 'Closed Gate', subtitle: 'Skip next move', kind: 'skip' },
-  { id: 32, title: 'Open Return Ticket', subtitle: 'Take another roll', kind: 'reroll' },
-  { id: 33, title: 'Lost Passport Sleeve', subtitle: 'Embassy fine issued', kind: 'fine' },
-  { id: 34, title: 'Festival Stamp', subtitle: 'Travel bonus earned', kind: 'bonus' },
-  { id: 35, title: 'Rainy Excursion', subtitle: 'Penalty points lost', kind: 'penalty' },
-  { id: 36, title: 'Temple Fortune', subtitle: 'Prize blessing granted', kind: 'reward' },
-  { id: 37, title: 'Delayed Cruise', subtitle: 'Pause this round', kind: 'skip' },
-  { id: 38, title: 'Fast Lane Check-in', subtitle: 'Roll once more', kind: 'reroll' },
-  { id: 39, title: 'Expired Insurance', subtitle: 'Travel fine charged', kind: 'fine' },
-  { id: 40, title: 'Secret Postcard', subtitle: 'Bonus points mailed', kind: 'bonus' },
-  { id: 41, title: 'Crowded Metro', subtitle: 'Crowd penalty applies', kind: 'penalty' },
-  { id: 42, title: 'Lantern Night', subtitle: 'Night market reward', kind: 'reward' },
-  { id: 43, title: 'Security Recheck', subtitle: 'Miss one round', kind: 'skip' },
-  { id: 44, title: 'Guided Shortcut', subtitle: 'Roll again with style', kind: 'reroll' },
-  { id: 45, title: 'Visa Photo Booth', subtitle: 'Document fine due', kind: 'fine' },
-  { id: 46, title: 'Travel Sketchbook', subtitle: 'Creative bonus found', kind: 'bonus' },
-  { id: 47, title: 'Sunscreen Disaster', subtitle: 'Penalty points melt away', kind: 'penalty' },
-  { id: 48, title: 'Harbor Fireworks', subtitle: 'Skyline reward activated', kind: 'reward' },
-  { id: 49, title: 'Mountain Detour', subtitle: 'Pause before the summit', kind: 'skip' },
+  { id: 0, title: 'Lucky Souvenir', subtitle: 'Star draw: +80 points', kind: 'reward' },
+  { id: 1, title: 'Lost Luggage', subtitle: 'Star draw: -60 points', kind: 'penalty' },
+  { id: 2, title: 'Mileage Windfall', subtitle: 'Star draw: +120 points', kind: 'bonus' },
+  { id: 3, title: 'Passport Expired', subtitle: 'Star draw: -90 points', kind: 'fine' },
+  { id: 4, title: 'Travel Vlog Hit', subtitle: 'Star draw: +70 points', kind: 'reward' },
+  { id: 5, title: 'Jet Lag Crash', subtitle: 'Star draw: -45 points', kind: 'penalty' },
+  { id: 6, title: 'Street Food Jackpot', subtitle: 'Star draw: +100 points', kind: 'bonus' },
+  { id: 7, title: 'Taxi Scam', subtitle: 'Star draw: -75 points', kind: 'fine' },
+  { id: 8, title: 'Aurora Night', subtitle: 'Star draw: +60 points', kind: 'reward' },
+  { id: 9, title: 'Museum Queue', subtitle: 'Star draw: -30 points', kind: 'penalty' },
+  { id: 10, title: 'Festival Stamp', subtitle: 'Star draw: +110 points', kind: 'bonus' },
+  { id: 11, title: 'Heatwave Walk', subtitle: 'Star draw: -50 points', kind: 'fine' },
+  { id: 12, title: 'Temple Fortune', subtitle: 'Star draw: +90 points', kind: 'reward' },
+  { id: 13, title: 'Crowded Metro', subtitle: 'Star draw: -40 points', kind: 'penalty' },
+  { id: 14, title: 'Harbor Fireworks', subtitle: 'Star draw: +130 points', kind: 'bonus' },
 ];
 
-export const boardCells: BoardCell[] = Array.from({ length: BOARD_SIZE }, (_, index) => {
-  if (index % 2 === 0) {
-    const cityIndex = index / 2;
-    return {
-      index,
-      type: 'city',
-      cityIndex,
-      city: worldCities[cityIndex],
-    };
-  }
+const plainTitles = [
+  'Open Boulevard',
+  'Cloud Avenue',
+  'Relay Lane',
+  'Sunny Crosswalk',
+  'Ticket Plaza',
+  'Map Turn',
+  'Transit Stop',
+  'Clover Corner',
+  'Windy Causeway',
+  'Neon Sidewalk',
+  'Ribbon Street',
+  'Comet Lane',
+  'Puzzle Walk',
+  'Bubble Pier',
+  'Wish Road',
+  'Spark Steps',
+  'Compass Path',
+  'Candy Terrace',
+  'Lucky Block',
+  'Moonlit Path',
+  'Parade Turn',
+  'Story Avenue',
+  'Golden Walk',
+  'Postcard Bend',
+  'Skylight Lane',
+  'Carousel Road',
+  'Drift Plaza',
+  'Mosaic Way',
+  'Ribbon Gate',
+  'Harbor Steps',
+  'Garden Curve',
+  'Festival Lane',
+  'Dream Ramp',
+  'Sunset Walk',
+];
 
-  const specialIndex = Math.floor(index / 2);
-  return {
-    index,
-    type: 'special',
-    specialIndex,
-    special: specialCells[specialIndex],
+export const plainCells = plainTitles.map((title, index) => ({
+  id: index,
+  title,
+  subtitle: 'No event. Just keep walking.',
+}));
+
+export type BoardLayout = {
+  cells: BoardCell[];
+  cityIndexByBoardIndex: number[];
+  eventIndexByBoardIndex: number[];
+  plainIndexByBoardIndex: number[];
+  boardIndexByCityId: number[];
+};
+
+function seedToU32(seed: number | bigint) {
+  const value = Number(seed) >>> 0;
+  return value === 0 ? 0x9e3779b9 : value;
+}
+
+function makeRng(seed: number | bigint) {
+  let state = seedToU32(seed);
+  return () => {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state >>>= 0;
+    state ^= state << 5;
+    state >>>= 0;
+    return state;
   };
-});
+}
+
+function shuffleWithSeed<T>(items: readonly T[], seed: number | bigint) {
+  const next = [...items];
+  const rng = makeRng(seed);
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const randomIndex = rng() % (index + 1);
+    [next[index], next[randomIndex]] = [next[randomIndex], next[index]];
+  }
+  return next;
+}
+
+export function buildBoardLayout(seed: number | bigint = 0): BoardLayout {
+  const openIndices = Array.from({ length: BOARD_SIZE - 1 }, (_, index) => index + 1);
+  const shuffledSlots = shuffleWithSeed(openIndices, seed);
+  const citySlots = shuffledSlots.slice(0, CITY_COUNT);
+  const eventSlots = shuffledSlots.slice(CITY_COUNT, CITY_COUNT + EVENT_TILE_COUNT);
+  const plainSlots = shuffledSlots.slice(CITY_COUNT + EVENT_TILE_COUNT);
+
+  const cityIds = shuffleWithSeed(Array.from({ length: CITY_COUNT }, (_, index) => index), seedToU32(seed) + 11);
+  const eventIds = shuffleWithSeed(Array.from({ length: EVENT_TILE_COUNT }, (_, index) => index), seedToU32(seed) + 23);
+  const plainIds = shuffleWithSeed(Array.from({ length: PLAIN_TILE_COUNT }, (_, index) => index), seedToU32(seed) + 37);
+
+  const cityIndexByBoardIndex = Array(BOARD_SIZE).fill(-1);
+  const eventIndexByBoardIndex = Array(BOARD_SIZE).fill(-1);
+  const plainIndexByBoardIndex = Array(BOARD_SIZE).fill(-1);
+  const boardIndexByCityId = Array(CITY_COUNT).fill(-1);
+
+  const cells: BoardCell[] = Array.from({ length: BOARD_SIZE }, (_, index) => ({
+    index,
+    type: 'plain' as const,
+    plainIndex: 0,
+    title: plainCells[0].title,
+    subtitle: plainCells[0].subtitle,
+  }));
+
+  cells[START_TILE_INDEX] = {
+    index: START_TILE_INDEX,
+    type: 'start',
+    title: START_TILE.title,
+    subtitle: START_TILE.subtitle,
+  };
+
+  citySlots.forEach((boardIndex, slot) => {
+    const cityId = cityIds[slot];
+    cityIndexByBoardIndex[boardIndex] = cityId;
+    boardIndexByCityId[cityId] = boardIndex;
+    cells[boardIndex] = {
+      index: boardIndex,
+      type: 'city',
+      cityIndex: cityId,
+      city: worldCities[cityId],
+    };
+  });
+
+  eventSlots.forEach((boardIndex, slot) => {
+    const eventId = eventIds[slot];
+    eventIndexByBoardIndex[boardIndex] = eventId;
+    cells[boardIndex] = {
+      index: boardIndex,
+      type: 'event',
+      eventIndex: eventId,
+      event: specialCells[eventId],
+    };
+  });
+
+  plainSlots.forEach((boardIndex, slot) => {
+    const plainId = plainIds[slot];
+    plainIndexByBoardIndex[boardIndex] = plainId;
+    cells[boardIndex] = {
+      index: boardIndex,
+      type: 'plain',
+      plainIndex: plainId,
+      title: plainCells[plainId].title,
+      subtitle: plainCells[plainId].subtitle,
+    };
+  });
+
+  return {
+    cells,
+    cityIndexByBoardIndex,
+    eventIndexByBoardIndex,
+    plainIndexByBoardIndex,
+    boardIndexByCityId,
+  };
+}
+
+export function cityIdFromBoardIndex(boardIndex: number, seed: number | bigint = 0) {
+  return buildBoardLayout(seed).cityIndexByBoardIndex[boardIndex] ?? -1;
+}
+
+export function boardIndexFromCityId(cityId: number, seed: number | bigint = 0) {
+  return buildBoardLayout(seed).boardIndexByCityId[cityId] ?? -1;
+}
+
+export function isEventTile(boardIndex: number, seed: number | bigint = 0) {
+  return buildBoardLayout(seed).eventIndexByBoardIndex[boardIndex] >= 0;
+}
+
+export function isStartTile(boardIndex: number) {
+  return boardIndex === START_TILE_INDEX;
+}
+
+export function isCityTile(boardIndex: number, seed: number | bigint = 0) {
+  return buildBoardLayout(seed).cityIndexByBoardIndex[boardIndex] >= 0;
+}
+
+export function eventIndexFromBoardIndex(boardIndex: number, seed: number | bigint = 0) {
+  return buildBoardLayout(seed).eventIndexByBoardIndex[boardIndex] ?? -1;
+}
+
+export const boardCells: BoardCell[] = buildBoardLayout(20260507).cells;

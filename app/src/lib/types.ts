@@ -4,6 +4,7 @@ export type GlobalState = {
   leaderPubkey: string;
   leaderPoints: bigint;
   globalLeaderboardSummary: string;
+  seasonId: bigint;
   bump: number;
 };
 
@@ -33,6 +34,8 @@ export type Player = {
   points: bigint;
   roomId: number;
   lastMoveTimestamp: bigint;
+  seasonId: bigint;
+  hasPurchased: boolean;
   bump: number;
 };
 
@@ -73,15 +76,28 @@ export type SpecialCell = {
 export type BoardCell =
   | {
       index: number;
+      type: 'start';
+      title: string;
+      subtitle: string;
+    }
+  | {
+      index: number;
       type: 'city';
       cityIndex: number;
       city: CityMeta;
     }
   | {
       index: number;
-      type: 'special';
-      specialIndex: number;
-      special: SpecialCell;
+      type: 'plain';
+      plainIndex: number;
+      title: string;
+      subtitle: string;
+    }
+  | {
+      index: number;
+      type: 'event';
+      eventIndex: number;
+      event: SpecialCell;
     };
 
 export type WalletContext = {

@@ -5,6 +5,7 @@ import { PublicKey, SystemProgram, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { WorldRelayMonopoly } from "../target/types/world_relay_monopoly";
 
 describe("world_relay_monopoly", () => {
+  const ENTRY_TICKET_LAMPORTS = 30_000_000;
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
 
@@ -151,9 +152,32 @@ describe("world_relay_monopoly", () => {
     const roomAfter = await program.account.gameRoom.fetch(firstRoomPda);
 
     assert.equal(player.roomId, 0);
-    assert.isAtLeast(player.points.toNumber(), 0);
+    assert.equal(player.points.toNumber(), 1000);
+    assert.equal((player as any).hasPurchased, true);
     assert.isAtLeast(roomAfter.playerCount, roomBefore.playerCount);
-    assert.isAtLeast(roomAfter.prizePool.toNumber(), roomBefore.prizePool.toNumber());
+    assert.equal(
+      roomAfter.prizePool.toNumber() - roomBefore.prizePool.toNumber(),
+      ENTRY_TICKET_LAMPORTS
+    );
+  });
+
+  it("rejects buying more than once in the same season", async () => {
+    try {
+      await program.methods
+        .buyEntryTicket()
+        .accountsPartial({
+          globalState: globalStatePda,
+          gameRoom: firstRoomPda,
+          player: buyerPlayerPda,
+          buyer: buyer.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+      assert.fail("Expected AlreadyPurchased error");
+    } catch (error) {
+      assert.include(`${error}`, "AlreadyPurchased");
+    }
   });
 
   it("allows the buyer to mint or update a city asset", async () => {
@@ -214,10 +238,52 @@ describe("world_relay_monopoly", () => {
 
   it("processes a city tile move and updates the room position", async () => {
     const roomBefore = await program.account.gameRoom.fetch(firstRoomPda);
-    const targetBoardIndex = chosenCityId * 2;
     const currentIndex = Number(roomBefore.currentLocationIndex);
-    const requiredRoll = ((targetBoardIndex - currentIndex) % 100 + 100) % 100;
-    const validRoll = [1, 2, 3, 4, 5, 6].includes(requiredRoll) ? requiredRoll : 2;
+    const allCities = await program.account.city.all();
+    const occupied = new Set(
+      allCities.map(({ account }: any) => Number(account.cityId))
+    );
+
+    let validRoll = -1;
+    let targetCityId = chosenCityId;
+    let targetCityPda = chosenCityPda;
+    for (let roll = 1; roll <= 6; roll++) {
+      const nextIndex = (currentIndex + roll) % 100;
+      if (nextIndex % 2 !== 0) continue;
+
+      const candidateCityId = nextIndex / 2;
+      if (candidateCityId !== chosenCityId && occupied.has(candidateCityId)) continue;
+
+      validRoll = roll;
+      targetCityId = candidateCityId;
+      [targetCityPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("city"), Buffer.from(new Uint32Array([targetCityId]).buffer)],
+        program.programId
+      );
+      break;
+    }
+
+    assert.isAtLeast(validRoll, 1, "Expected a reachable city tile within dice range");
+
+    if (targetCityId !== chosenCityId) {
+      await program.methods
+        .buyCityAsset(
+          targetCityId,
+          new anchor.BN(60),
+          "Reachable checkpoint",
+          { points: {} }
+        )
+        .accountsPartial({
+          globalState: globalStatePda,
+          gameRoom: firstRoomPda,
+          player: buyerPlayerPda,
+          buyer: buyer.publicKey,
+          city: targetCityPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+    }
 
     await program.methods
       .moveRelay(validRoll)
@@ -230,7 +296,7 @@ describe("world_relay_monopoly", () => {
       })
       .remainingAccounts([
         {
-          pubkey: chosenCityPda,
+          pubkey: targetCityPda,
           isSigner: false,
           isWritable: false,
         },

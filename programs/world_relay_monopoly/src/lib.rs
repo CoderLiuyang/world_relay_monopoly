@@ -6,16 +6,23 @@ declare_id!("JB4mgX3x38nYiNst8743N1y9gsTBwsJpgxrcxfwTeTpm");
 
 const SEASON_DURATION_SECONDS: i64 = 5 * 24 * 60 * 60;
 const BUY_WINDOW_SECONDS: i64 = 4 * 24 * 60 * 60;
-const ENTRY_TICKET_LAMPORTS: u64 = 100_000_000;
+const ENTRY_TICKET_LAMPORTS: u64 = 30_000_000;
 const ROOM_CAPACITY: u16 = 50;
 const BOARD_SIZE: u32 = 100;
-const CITY_TILE_COUNT: u32 = 50;
-const BLIND_BOX_REWARD_LAMPORTS: u64 = 20_000_000;
-const BLIND_BOX_PENALTY_POINTS: u64 = 120;
+const CITY_TILE_COUNT: usize = 50;
+const START_BONUS_POINTS: u64 = 10;
+const EVENT_REWARD_POINTS: u64 = 80;
+const EVENT_PENALTY_POINTS: u64 = 60;
 const HOUSE_MAX_LEVEL: u8 = 3;
 const HOUSE_BUILD_BASE_COST_POINTS: u64 = 100;
 const MAX_DESCRIPTION_BYTES: usize = 100;
 const MAX_SUMMARY_BYTES: usize = 160;
+const EVENT_TILE_INDICES: [u32; 15] = [7, 13, 19, 25, 31, 37, 43, 49, 55, 61, 67, 73, 79, 85, 93];
+const CITY_BOARD_INDICES: [u32; 50] = [
+    1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28,
+    29, 30, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 50, 51, 52, 53, 54, 56,
+    57, 58, 59,
+];
 
 #[program]
 pub mod world_relay_monopoly {
@@ -31,6 +38,7 @@ pub mod world_relay_monopoly {
         global_state.leader_pubkey = Pubkey::default();
         global_state.leader_points = 0;
         global_state.global_leaderboard_summary = "season initialized".to_string();
+        global_state.season_id = 1;
         global_state.bump = ctx.bumps.global_state;
 
         let first_room = &mut ctx.accounts.first_room;
@@ -47,7 +55,7 @@ pub mod world_relay_monopoly {
         Ok(())
     }
 
-    /// Buy a 0.1 SOL entry ticket. If the active room is full, the next room is created on demand.
+    /// Buy a 0.03 SOL entry ticket. If the active room is full, the next room is created on demand.
     pub fn buy_entry_ticket<'a, 'b, 'c, 'info>(
         ctx: Context<'a, 'b, 'c, 'info, BuyEntryTicket<'info>>,
     ) -> Result<()> {
@@ -65,6 +73,12 @@ pub mod world_relay_monopoly {
             current_room.room_id + 1 == global_state.total_rooms,
             GameError::StaleRoomPassed
         );
+
+        let player = &mut ctx.accounts.player;
+        let already_purchased = player.authority != Pubkey::default()
+            && player.season_id == global_state.season_id
+            && player.has_purchased;
+        require!(!already_purchased, GameError::AlreadyPurchased);
 
         // By default the player joins the current active room.
         let mut target_room_id = current_room.room_id;
@@ -165,19 +179,20 @@ pub mod world_relay_monopoly {
                 .ok_or(GameError::MathOverflow)?;
         }
 
-        let player = &mut ctx.accounts.player;
         player.authority = payer_key;
         player.points = 1000;
         player.room_id = target_room_id;
         player.last_move_timestamp = now;
+        player.season_id = global_state.season_id;
+        player.has_purchased = true;
         player.bump = ctx.bumps.player;
 
         sync_leaderboard(global_state, player)?;
         Ok(())
     }
 
-    /// Move the relay by one dice roll. Reward and penalty squares are handled inline.
-    /// City rent is processed through a remaining city account, plus an optional owner player account.
+    /// Move the relay by one dice roll.
+    /// The board now has a launch tile, 50 city tiles, 34 plain tiles and 15 star event tiles.
     pub fn move_relay<'a, 'b, 'info, 'c: 'info>(
         ctx: Context<'a, 'b, 'c, 'info, MoveRelay<'info>>,
         dice_roll: u8,
@@ -197,12 +212,23 @@ pub mod world_relay_monopoly {
         );
         require_eq!(player.room_id, game_room.room_id, GameError::RoomMismatch);
 
-        let next_location = (game_room.current_location_index + dice_roll as u32) % BOARD_SIZE;
+        let raw_next_location = game_room
+            .current_location_index
+            .checked_add(dice_roll as u32)
+            .ok_or(GameError::MathOverflow)?;
+        let passed_start = raw_next_location >= BOARD_SIZE;
+        let next_location = raw_next_location % BOARD_SIZE;
         game_room.current_location_index = next_location;
         player.last_move_timestamp = now;
 
-        if is_city_tile(next_location) {
-            let expected_city_id = next_location / 2;
+        if passed_start {
+            player.points = player
+                .points
+                .checked_add(START_BONUS_POINTS)
+                .ok_or(GameError::MathOverflow)?;
+        }
+
+        if let Some(expected_city_id) = city_id_from_board_index(next_location) {
             let city_info = ctx
                 .remaining_accounts
                 .first()
@@ -243,25 +269,23 @@ pub mod world_relay_monopoly {
             }
         } else {
             // Blind-box event squares alternate between direct SOL rewards and point penalties.
-            let blind_box_seed = (game_room.room_id + next_location + player.points as u32) % 4;
-            if blind_box_seed % 2 == 0 {
-                let reward = game_room.prize_pool.min(BLIND_BOX_REWARD_LAMPORTS);
-                if reward > 0 {
-                    transfer_lamports_from_room(
-                        game_room,
-                        &ctx.accounts.player_authority,
-                        reward,
-                    )?;
-                    game_room.prize_pool = game_room
-                        .prize_pool
-                        .checked_sub(reward)
+            if is_event_tile(next_location) {
+                let event_seed =
+                    (game_room.room_id + next_location + dice_roll as u32 + (player.points % 97) as u32)
+                        % 2;
+                if event_seed == 0 {
+                    player.points = player
+                        .points
+                        .checked_add(EVENT_REWARD_POINTS)
                         .ok_or(GameError::MathOverflow)?;
+                } else {
+                    player.points = player
+                        .points
+                        .checked_sub(EVENT_PENALTY_POINTS)
+                        .ok_or(GameError::InsufficientPoints)?;
                 }
             } else {
-                player.points = player
-                    .points
-                    .checked_sub(BLIND_BOX_PENALTY_POINTS)
-                    .ok_or(GameError::InsufficientPoints)?;
+                msg!("Player landed on a plain tile {}", next_location + 1);
             }
         }
 
@@ -483,7 +507,7 @@ pub struct BuyEntryTicket<'info> {
     pub game_room: Account<'info, GameRoom>,
 
     #[account(
-        init,
+        init_if_needed,
         payer = buyer,
         space = Player::space(),
         seeds = [b"player", buyer.key().as_ref()],
@@ -601,12 +625,13 @@ pub struct GlobalState {
     pub leader_pubkey: Pubkey,
     pub leader_points: u64,
     pub global_leaderboard_summary: String,
+    pub season_id: u64,
     pub bump: u8,
 }
 
 impl GlobalState {
     pub fn space() -> usize {
-        8 + 32 + 4 + 32 + 8 + 4 + MAX_SUMMARY_BYTES + 1
+        8 + 32 + 4 + 32 + 8 + 4 + MAX_SUMMARY_BYTES + 8 + 1
     }
 }
 
@@ -650,12 +675,14 @@ pub struct Player {
     pub points: u64,
     pub room_id: u32,
     pub last_move_timestamp: i64,
+    pub season_id: u64,
+    pub has_purchased: bool,
     pub bump: u8,
 }
 
 impl Player {
     pub fn space() -> usize {
-        8 + 32 + 8 + 4 + 8 + 1
+        8 + 32 + 8 + 4 + 8 + 8 + 1 + 1
     }
 }
 
@@ -717,12 +744,21 @@ pub enum GameError {
     SummaryTooLong,
     #[msg("City has reached the maximum house level")]
     MaxHouseLevelReached,
+    #[msg("This wallet has already purchased an entry ticket for the current season")]
+    AlreadyPurchased,
 }
 
 // ====================== Helpers ======================
 
-fn is_city_tile(index: u32) -> bool {
-    index % 2 == 0 && index / 2 < CITY_TILE_COUNT
+fn is_event_tile(index: u32) -> bool {
+    EVENT_TILE_INDICES.contains(&index)
+}
+
+fn city_id_from_board_index(index: u32) -> Option<u32> {
+    CITY_BOARD_INDICES
+        .iter()
+        .position(|board_index| *board_index == index)
+        .map(|city_id| city_id as u32)
 }
 
 fn scaled_rent(base_rent: u64, house_level: u8) -> Result<u64> {

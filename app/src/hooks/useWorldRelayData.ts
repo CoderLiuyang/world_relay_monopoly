@@ -29,11 +29,17 @@ const emptyCities: City[] = Array.from({ length: 50 }, (_, index) => ({
 }));
 
 function normalizePlayer(raw: any): Player {
+  const hasPurchased =
+    typeof raw.hasPurchased === 'boolean'
+      ? raw.hasPurchased
+      : raw.authority?.toBase58?.() !== '11111111111111111111111111111111';
   return {
     authority: raw.authority.toBase58(),
     points: BigInt(raw.points.toString()),
     roomId: raw.roomId,
     lastMoveTimestamp: BigInt(raw.lastMoveTimestamp.toString()),
+    seasonId: BigInt(raw.seasonId?.toString?.() ?? '1'),
+    hasPurchased,
     bump: raw.bump,
   };
 }
@@ -57,6 +63,7 @@ function normalizeGlobalState(raw: any): GlobalState {
     leaderPubkey: raw.leaderPubkey.toBase58(),
     leaderPoints: BigInt(raw.leaderPoints.toString()),
     globalLeaderboardSummary: raw.globalLeaderboardSummary,
+    seasonId: BigInt(raw.seasonId?.toString?.() ?? '1'),
     bump: raw.bump,
   };
 }
@@ -95,7 +102,7 @@ export function useWorldRelayData(
     let cancelled = false;
 
     async function load() {
-      if (!program || !walletAddress) {
+      if (!program) {
         setData((prev) => ({
           ...prev,
           walletRoomId: null,
@@ -114,11 +121,11 @@ export function useWorldRelayData(
       try {
         const accounts = program.account as Record<string, any>;
         const [globalStateKey] = pda.globalState();
-        const [playerKey] = pda.player(walletAddress);
+        const [playerKey] = walletAddress ? pda.player(walletAddress) : [null];
 
         const [globalRaw, playerRaw, allPlayers, allCities, allRooms] = await Promise.all([
           accounts.globalState.fetchNullable(globalStateKey),
-          accounts.player.fetchNullable(playerKey),
+          playerKey ? accounts.player.fetchNullable(playerKey) : Promise.resolve(null),
           accounts.player.all(),
           accounts.city.all(),
           accounts.gameRoom.all(),

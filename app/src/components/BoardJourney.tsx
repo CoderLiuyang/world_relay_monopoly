@@ -15,14 +15,20 @@ function renderCellLabel(cell: BoardCell) {
   if (cell.type === 'city') {
     return cell.city.name;
   }
-  return cell.special.title;
+  if (cell.type === 'event') {
+    return cell.event.title;
+  }
+  return cell.title;
 }
 
 function renderCellSub(cell: BoardCell) {
   if (cell.type === 'city') {
     return cell.city.country;
   }
-  return cell.special.subtitle;
+  if (cell.type === 'event') {
+    return cell.event.subtitle;
+  }
+  return cell.subtitle;
 }
 
 export function BoardJourney({
@@ -62,7 +68,7 @@ export function BoardJourney({
               className={[
                 'journey-cell',
                 active ? 'active' : '',
-                cell.type === 'special' ? `special ${cell.special.kind}` : 'city',
+                cell.type === 'event' ? `special ${cell.event.kind}` : cell.type,
               ].join(' ')}
               style={{
                 transform: `rotate(${cell.index * (360 / boardCells.length)}deg) translate(${radius}vw) rotate(${-cell.index * (360 / boardCells.length)}deg)`,

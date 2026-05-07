@@ -3,7 +3,9 @@ import { PublicKey } from '@solana/web3.js';
 import idl from '../../../target/idl/world_relay_monopoly.json';
 import type { WorldRelayMonopoly } from '../../../target/types/world_relay_monopoly';
 
-export const PROGRAM_ID = new PublicKey('AwZ9eAYarmtHwbd7cQPkDDeg3t44haSSqf9hJMsBsy6A');
+const programIdl = idl as WorldRelayMonopoly & { address: string };
+
+export const PROGRAM_ID = new PublicKey(programIdl.address);
 
 export const ACC = {
   globalState: Uint8Array.from([163, 46, 74, 168, 216, 123, 133, 98]),
@@ -28,7 +30,7 @@ export function createProvider(connection: web3.Connection, wallet: AnchorWallet
 }
 
 export function createProgram(provider: AnchorProvider) {
-  return new Program<WorldRelayMonopoly>(idl as WorldRelayMonopoly, provider);
+  return new Program<WorldRelayMonopoly>(programIdl, provider);
 }
 
 function encodeU32(value: number) {
