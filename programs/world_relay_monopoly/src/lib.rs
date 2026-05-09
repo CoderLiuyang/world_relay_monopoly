@@ -4,6 +4,9 @@ use anchor_lang::system_program::Transfer;
 
 declare_id!("JB4mgX3x38nYiNst8743N1y9gsTBwsJpgxrcxfwTeTpm");
 
+// ====================== 游戏常量 ======================
+// 赛季持续时间、入场费、棋盘大小、房租与事件奖励等核心参数
+
 const SEASON_DURATION_SECONDS: i64 = 5 * 24 * 60 * 60;
 const BUY_WINDOW_SECONDS: i64 = 4 * 24 * 60 * 60;
 const ENTRY_TICKET_LAMPORTS: u64 = 30_000_000;
@@ -17,7 +20,9 @@ const HOUSE_MAX_LEVEL: u8 = 3;
 const HOUSE_BUILD_BASE_COST_POINTS: u64 = 100;
 const MAX_DESCRIPTION_BYTES: usize = 100;
 const MAX_SUMMARY_BYTES: usize = 160;
+// 事件格在棋盘上的固定索引位置（共15个）
 const EVENT_TILE_INDICES: [u32; 15] = [7, 13, 19, 25, 31, 37, 43, 49, 55, 61, 67, 73, 79, 85, 93];
+// 城市格在棋盘上的固定索引位置（共50个）
 const CITY_BOARD_INDICES: [u32; 50] = [
     1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28,
     29, 30, 32, 33, 34, 35, 36, 38, 39, 40, 41, 42, 44, 45, 46, 47, 48, 50, 51, 52, 53, 54, 56,
@@ -29,6 +34,7 @@ pub mod world_relay_monopoly {
     use super::*;
 
     /// Bootstrap the season state and create the first room.
+    /// 初始化全局赛季状态并创建第一个游戏房间
     pub fn initialize_global_state(ctx: Context<InitializeGlobalState>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
 
@@ -56,6 +62,7 @@ pub mod world_relay_monopoly {
     }
 
     /// Buy a 0.03 SOL entry ticket. If the active room is full, the next room is created on demand.
+    /// 购买0.03 SOL入场券；若当前房间已满，则通过remaining_accounts动态创建下一个房间
     pub fn buy_entry_ticket<'a, 'b, 'c, 'info>(
         ctx: Context<'a, 'b, 'c, 'info, BuyEntryTicket<'info>>,
     ) -> Result<()> {
@@ -193,6 +200,7 @@ pub mod world_relay_monopoly {
 
     /// Move the relay by one dice roll.
     /// The board now has a launch tile, 50 city tiles, 34 plain tiles and 15 star event tiles.
+    /// 掷骰子前进：经过起点获得奖励，落到城市需支付租金，落到事件格获得奖励或惩罚
     pub fn move_relay<'a, 'b, 'info, 'c: 'info>(
         ctx: Context<'a, 'b, 'c, 'info, MoveRelay<'info>>,
         dice_roll: u8,
@@ -294,6 +302,7 @@ pub mod world_relay_monopoly {
     }
 
     /// Buy or sell a city asset. The city PDA is created lazily if it does not exist yet.
+    /// 购买或交易城市资产：未铸造的城市会惰性初始化；支持点数或SOL两种支付方式
     pub fn buy_city_asset<'a, 'b, 'info, 'c: 'info>(
         ctx: Context<'a, 'b, 'c, 'info, BuyCityAsset<'info>>,
         city_id: u32,
@@ -403,6 +412,7 @@ pub mod world_relay_monopoly {
     }
 
     /// Upgrade a city owned by the current player. Each house level increases rent by 50%.
+    /// 升级当前玩家拥有的城市建筑，每升一级租金增加50%
     pub fn build_city_house(ctx: Context<BuildCityHouse>) -> Result<()> {
         let global_state = &mut ctx.accounts.global_state;
         let game_room = &ctx.accounts.game_room;
@@ -436,6 +446,7 @@ pub mod world_relay_monopoly {
     }
 
     /// After the season ends, the top scorer in the room can claim the accumulated prize pool.
+    /// 赛季结束后，全球排行榜第一的玩家可从其所在房间领取累计奖池
     pub fn claim_season_prize(ctx: Context<ClaimSeasonPrize>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let global_state = &mut ctx.accounts.global_state;
@@ -470,9 +481,11 @@ pub mod world_relay_monopoly {
     }
 }
 
-// ====================== Accounts ======================
+// ====================== 账户定义 ======================
+// 每个指令对应的账户校验与约束
 
 #[derive(Accounts)]
+// 初始化全局状态与第一个房间
 pub struct InitializeGlobalState<'info> {
     #[account(
         init,
@@ -499,6 +512,7 @@ pub struct InitializeGlobalState<'info> {
 }
 
 #[derive(Accounts)]
+// 购买入场券：若房间已满，需在remaining_accounts中传入下一个房间PDA
 pub struct BuyEntryTicket<'info> {
     #[account(mut, seeds = [b"global-state"], bump = global_state.bump)]
     pub global_state: Account<'info, GlobalState>,
@@ -522,6 +536,7 @@ pub struct BuyEntryTicket<'info> {
 }
 
 #[derive(Accounts)]
+// 掷骰子前进：remaining_accounts中可传入落点城市的City PDA及房主Player PDA以结算租金
 pub struct MoveRelay<'info> {
     #[account(mut, seeds = [b"global-state"], bump = global_state.bump)]
     pub global_state: Account<'info, GlobalState>,
@@ -544,6 +559,7 @@ pub struct MoveRelay<'info> {
 
 #[derive(Accounts)]
 #[instruction(city_id: u32, rent_price: u64, description: String, payment_kind: PaymentKind)]
+// 购买城市资产：购买已拥有城市时，需在remaining_accounts中传入卖家签名及卖家Player PDA
 pub struct BuyCityAsset<'info> {
     #[account(mut, seeds = [b"global-state"], bump = global_state.bump)]
     pub global_state: Account<'info, GlobalState>,
@@ -574,6 +590,7 @@ pub struct BuyCityAsset<'info> {
 }
 
 #[derive(Accounts)]
+// 领取赛季大奖：只有global_state记录的全球排行榜第一玩家可以调用
 pub struct ClaimSeasonPrize<'info> {
     #[account(mut, seeds = [b"global-state"], bump = global_state.bump)]
     pub global_state: Account<'info, GlobalState>,
@@ -595,6 +612,7 @@ pub struct ClaimSeasonPrize<'info> {
 }
 
 #[derive(Accounts)]
+// 升级城市建筑：消耗点数提升房屋等级，从而增加租金收益
 pub struct BuildCityHouse<'info> {
     #[account(mut, seeds = [b"global-state"], bump = global_state.bump)]
     pub global_state: Account<'info, GlobalState>,
@@ -616,8 +634,12 @@ pub struct BuildCityHouse<'info> {
     pub player_authority: Signer<'info>,
 }
 
+// ====================== 状态账户 ======================
+// 全局状态、房间、城市、玩家四个核心账户的数据结构
+
 // ====================== State ======================
 
+// 全局状态：记录赛季权威地址、总房间数、排行榜领先者与赛季ID
 #[account]
 pub struct GlobalState {
     pub authority: Pubkey,
@@ -635,6 +657,7 @@ impl GlobalState {
     }
 }
 
+// 游戏房间：记录房间编号、当前棋盘位置、玩家人数、赛季起止时间与奖池
 #[account]
 pub struct GameRoom {
     pub room_id: u32,
@@ -652,6 +675,7 @@ impl GameRoom {
     }
 }
 
+// 城市资产：记录城市编号、房主地址、租金价格、房屋等级与描述
 #[account]
 pub struct City {
     pub city_id: u32,
@@ -669,6 +693,7 @@ impl City {
     }
 }
 
+// 玩家状态：记录钱包地址、点数、所在房间、最近移动时间、赛季ID与购票状态
 #[account]
 pub struct Player {
     pub authority: Pubkey,
@@ -686,11 +711,15 @@ impl Player {
     }
 }
 
+// 支付方式枚举：点数支付或SOL支付
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, PartialEq, Eq)]
 pub enum PaymentKind {
     Points,
     Sol,
 }
+
+// ====================== 错误码 ======================
+// 游戏中所有可能抛出的自定义错误
 
 // ====================== Errors ======================
 
@@ -748,12 +777,17 @@ pub enum GameError {
     AlreadyPurchased,
 }
 
+// ====================== 辅助函数 ======================
+// 棋盘查询、租金计算、排行榜同步、转账与持久化等工具函数
+
 // ====================== Helpers ======================
 
+// 判断指定棋盘索引是否为事件格
 fn is_event_tile(index: u32) -> bool {
     EVENT_TILE_INDICES.contains(&index)
 }
 
+// 根据棋盘索引查找对应的城市编号（若该索引不是城市格则返回None）
 fn city_id_from_board_index(index: u32) -> Option<u32> {
     CITY_BOARD_INDICES
         .iter()
@@ -761,6 +795,7 @@ fn city_id_from_board_index(index: u32) -> Option<u32> {
         .map(|city_id| city_id as u32)
 }
 
+// 根据房屋等级计算实际租金：每级增加50%
 fn scaled_rent(base_rent: u64, house_level: u8) -> Result<u64> {
     let multiplier = 100u64
         .checked_add(50u64.checked_mul(house_level as u64).ok_or(GameError::MathOverflow)?)
@@ -772,6 +807,7 @@ fn scaled_rent(base_rent: u64, house_level: u8) -> Result<u64> {
         .ok_or(GameError::MathOverflow.into())
 }
 
+// 同步排行榜：若玩家点数超过当前领先者，则更新全局领先者信息
 fn sync_leaderboard(global_state: &mut Account<GlobalState>, player: &Player) -> Result<()> {
     if player.points >= global_state.leader_points || global_state.leader_pubkey == player.authority {
         global_state.leader_pubkey = player.authority;
@@ -787,6 +823,7 @@ fn sync_leaderboard(global_state: &mut Account<GlobalState>, player: &Player) ->
     Ok(())
 }
 
+// 从房间账户向领奖人转账SOL（用于赛季大奖发放）
 fn transfer_lamports_from_room(
     game_room: &Account<GameRoom>,
     recipient: &Signer,
@@ -805,6 +842,7 @@ fn transfer_lamports_from_room(
     Ok(())
 }
 
+// 将账户数据序列化后写回链上账户存储
 fn persist_account<T: anchor_lang::AccountSerialize>(
     account_info: &AccountInfo,
     account: &T,
